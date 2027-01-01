@@ -18,6 +18,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  ShieldAlert,
   Truck,
   Video,
 } from "lucide-react";
@@ -44,6 +45,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import ConflictResolutionView from "@/components/ConflictResolutionView";
 import IncidentInspector from "@/components/IncidentInspector";
 import ReportModal from "@/components/ReportModal";
 import SituationGraphView from "@/components/SituationGraphView";
@@ -60,6 +62,7 @@ const SituationMap = dynamic(() => import("@/components/SituationMap"), {
 type TabId =
   | "overview"
   | "incidents"
+  | "conflicts"
   | "resources"
   | "assignments"
   | "reports"
@@ -187,6 +190,12 @@ export default function RelayDashboard() {
       label: "Incidents",
       icon: <AlertTriangle className="w-3.5 h-3.5" />,
       count: state?.incidents.length,
+    },
+    {
+      id: "conflicts",
+      label: "Conflicts",
+      icon: <ShieldAlert className="w-3.5 h-3.5" />,
+      count: openConflicts.length || undefined,
     },
     {
       id: "resources",
@@ -403,6 +412,19 @@ export default function RelayDashboard() {
                 />
               )}
             </div>
+          )}
+
+          {tab === "conflicts" && (
+            <ConflictResolutionView
+              conflicts={state?.conflicts ?? []}
+              reports={state?.reports ?? []}
+              incidents={state?.incidents ?? []}
+              onResolved={refresh}
+              onSelectIncident={(incId) => {
+                setSelectedIncidentId(incId);
+                setTab("incidents");
+              }}
+            />
           )}
 
           {tab === "resources" && (
@@ -721,12 +743,15 @@ export default function RelayDashboard() {
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-md border bg-background p-2.5">
+            <button
+              onClick={() => setTab("conflicts")}
+              className="rounded-md border bg-background p-2.5 text-left hover:bg-muted/40 transition-colors"
+            >
               <div className="text-[11px] text-muted-foreground">Conflicts</div>
               <div className={`text-xl font-semibold mt-0.5 ${openConflicts.length > 0 ? "text-red-400" : ""}`}>
                 {openConflicts.length}
               </div>
-            </div>
+            </button>
             <div className="rounded-md border bg-background p-2.5">
               <div className="text-[11px] text-muted-foreground">Pending</div>
               <div className="text-xl font-semibold mt-0.5">{pendingAssignments.length}</div>
