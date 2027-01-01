@@ -81,11 +81,11 @@ export default function VolunteerPage() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="h-12 border-b bg-card px-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
-            <ArrowLeft className="w-3.5 h-3.5" /> Coordinator Console
+          <Link href="/console" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
+            <ArrowLeft className="w-3.5 h-3.5" /> Command Center
           </Link>
-          <span className="font-semibold text-sm tracking-tight">RELAY</span>
-          <Badge variant="info">Volunteer & Partner Ops · Simulated</Badge>
+          <Link href="/" className="font-semibold text-sm tracking-tight">RELAY</Link>
+          <Badge variant="info">Field Teams</Badge>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/report">
