@@ -24,7 +24,7 @@ from models import (
     ResourceCreate,
     VerificationState,
 )
-from seed_data import SIMULATED_RESOURCES, SIMULATED_SCENARIO_REPORTS
+from seed_data import DEMO_STEP_META, SIMULATED_RESOURCES, SIMULATED_SCENARIO_REPORTS
 
 load_dotenv()
 
@@ -727,6 +727,38 @@ def query_situation(body: CoordinatorQueryRequest) -> dict[str, Any]:
         db.list_resources(),
         db.list_assignments(),
     )
+
+
+@app.get("/api/demo/steps")
+def get_demo_steps() -> list[dict[str, Any]]:
+    return DEMO_STEP_META
+
+
+@app.post("/api/demo/step/{step_index}")
+async def run_demo_step(step_index: int) -> dict[str, Any]:
+    if step_index < 0 or step_index >= len(SIMULATED_SCENARIO_REPORTS):
+        raise HTTPException(status_code=404, detail="Invalid demo step index")
+    rep = SIMULATED_SCENARIO_REPORTS[step_index]
+    res = await asyncio.to_thread(
+        process_report_pipeline,
+        text_content=rep["text_content"],
+        reporter_label=rep["reporter_label"],
+        location_name=rep["location_name"],
+        latitude=rep["latitude"],
+        longitude=rep["longitude"],
+        category_hint=rep["category_hint"],
+        media_files=[],
+        is_simulated=True,
+    )
+    await ws_manager.broadcast(
+        "report_processed",
+        {"incident_id": res["incident"]["id"], "step": step_index},
+    )
+    return {
+        "step": step_index,
+        "meta": DEMO_STEP_META[step_index],
+        "result": res,
+    }
 
 
 @app.post("/api/demo/load")
