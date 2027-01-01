@@ -18,6 +18,7 @@ from gemini_engine import GeminiIntelligenceEngine
 from models import (
     AssignmentCreate,
     AssignmentDecision,
+    ConflictResolveRequest,
     CoordinatorQueryRequest,
     IncidentStatusUpdate,
     ResourceCreate,
@@ -622,6 +623,89 @@ async def decide_assignment(assignment_id: str, body: AssignmentDecision) -> dic
     snapshot = _refresh_situation_snapshot()
     await ws_manager.broadcast("assignment_updated", {"assignment_id": assignment_id, "status": new_status})
     return {"assignment": updated, "situation": snapshot}
+
+
+@app.get("/api/conflicts")
+def list_conflicts(include_resolved: bool = True) -> list[dict[str, Any]]:
+    return db.list_conflicts(include_resolved=include_resolved)
+
+
+@app.post("/api/conflicts/{conflict_id}/resolve")
+async def resolve_conflict_endpoint(conflict_id: str, body: ConflictResolveRequest) -> dict[str, Any]:
+    conflict = db.get_conflict(conflict_id)
+    if not conflict:
+        raise HTTPException(status_code=404, detail="Conflict not found")
+
+    inc_id = conflict["incident_id"]
+    inc = db.get_incident(inc_id)
+    if not inc:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    note_text = body.note.strip()
+    if body.chosen_report_id:
+        note_text = note_text or f"Accepted evidence from {body.chosen_report_id}"
+    note_text = note_text or f"Resolved by {body.coordinator_name}"
+
+    resolved_conflict = db.resolve_conflict(conflict_id, note_text)
+
+    # Check if any other unresolved conflicts remain on this incident
+    remaining = [c for c in db.list_conflicts(include_resolved=False) if c["incident_id"] == inc_id]
+
+    updates: dict[str, Any] = {"has_conflict": len(remaining) > 0}
+    if body.resolved_value and conflict["conflict_field"] == "road_condition":
+        updates["road_condition"] = body.resolved_value
+    elif body.chosen_report_id and conflict["conflict_field"] == "road_condition":
+        chosen_rep = db.get_report(body.chosen_report_id)
+        if chosen_rep:
+            ext_rc = chosen_rep.get("extraction", {}).get("road_condition")
+            if ext_rc:
+                updates["road_condition"] = ext_rc
+
+    if len(remaining) == 0:
+        if body.mark_incident_verified:
+            updates["verification_state"] = VerificationState.VERIFIED_BY_COORDINATOR.value
+        elif inc["verification_state"] == VerificationState.CONFLICTING.value:
+            updates["verification_state"] = VerificationState.CORROBORATED.value
+
+    updated_inc = db.update_incident(inc_id, updates)
+    db.upsert_node(
+        inc_id,
+        "incident",
+        updated_inc["title"],
+        {
+            "category": updated_inc["category"],
+            "verification_state": updated_inc["verification_state"],
+            "urgency": updated_inc["urgency_estimate"],
+            "has_conflict": updated_inc["has_conflict"],
+        },
+    )
+
+    if updates.get("road_condition"):
+        rc_id = f"rc-{updated_inc['location_name'].lower().replace(' ', '-')}"
+        db.upsert_node(
+            rc_id,
+            "road_condition",
+            f"{updated_inc['location_name']}: {updates['road_condition']}",
+            {"condition": updates["road_condition"], "conflict": updated_inc["has_conflict"]},
+        )
+
+    db.log_audit(
+        actor=body.coordinator_name,
+        action="conflict_resolved",
+        entity_type="conflict",
+        entity_id=conflict_id,
+        details={
+            "incident_id": inc_id,
+            "chosen_report_id": body.chosen_report_id,
+            "resolved_value": updates.get("road_condition"),
+            "remaining_conflicts": len(remaining),
+            "note": note_text,
+        },
+    )
+
+    snapshot = _refresh_situation_snapshot()
+    await ws_manager.broadcast("conflict_resolved", {"conflict_id": conflict_id, "incident_id": inc_id})
+    return {"conflict": resolved_conflict, "incident": updated_inc, "situation": snapshot}
 
 
 @app.get("/api/graph")

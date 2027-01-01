@@ -201,3 +201,11 @@ class AssignmentDecision(BaseModel):
 
 class CoordinatorQueryRequest(BaseModel):
     question: str
+
+
+class ConflictResolveRequest(BaseModel):
+    chosen_report_id: Optional[str] = None
+    resolved_value: Optional[str] = None
+    mark_incident_verified: bool = True
+    coordinator_name: str = "Lead Coordinator"
+    note: str = ""

@@ -543,6 +543,32 @@ class RelayDatabase:
             for r in rows
         ]
 
+    def get_conflict(self, conflict_id: str) -> Optional[dict[str, Any]]:
+        with self.connect() as conn:
+            r = conn.execute("SELECT * FROM conflicts WHERE id = ?", (conflict_id,)).fetchone()
+        if not r:
+            return None
+        return {
+            "id": r["id"],
+            "incident_id": r["incident_id"],
+            "report_a_id": r["report_a_id"],
+            "report_b_id": r["report_b_id"],
+            "conflict_field": r["conflict_field"],
+            "summary": r["summary"],
+            "reasoning": r["reasoning"],
+            "resolved": bool(r["resolved"]),
+            "resolution_note": r["resolution_note"],
+            "created_at": r["created_at"],
+        }
+
+    def resolve_conflict(self, conflict_id: str, note: str) -> Optional[dict[str, Any]]:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE conflicts SET resolved = 1, resolution_note = ? WHERE id = ?",
+                (note, conflict_id),
+            )
+        return self.get_conflict(conflict_id)
+
     def resolve_incident_conflicts(self, incident_id: str, note: str) -> None:
         with self.connect() as conn:
             conn.execute(
