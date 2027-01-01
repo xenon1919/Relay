@@ -7,6 +7,13 @@
 **Scenario:** Urban flooding (synthetic demo data, clearly labeled as simulated)  
 **Primary AI:** Google Gemini API (`gemini-2.5-flash` via `google-genai` SDK on Vertex AI)
 
+### Live Demo URLs (Google Cloud Run)
+- **Web App:** https://relay-frontend-1068699861909.us-central1.run.app
+- **Command Center:** https://relay-frontend-1068699861909.us-central1.run.app/console
+- **Public Reporting:** https://relay-frontend-1068699861909.us-central1.run.app/report
+- **Field Teams:** https://relay-frontend-1068699861909.us-central1.run.app/volunteer
+- **Backend API & Docs:** https://relay-backend-1068699861909.us-central1.run.app/docs
+
 ---
 
 ## Why RELAY Is Different
