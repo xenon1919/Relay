@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import RelayGlobe3D from "@/components/RelayGlobe3D";
+import RelayLogo from "@/components/RelayLogo";
 
 const WALKTHROUGH_STEPS = [
   {
@@ -125,11 +126,8 @@ export default function LandingPage() {
       {/* Top Navigation */}
       <header className="sticky top-0 z-50 border-b border-zinc-800/80 bg-[#09090b]/80 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center font-bold text-xs tracking-tighter">
-              R
-            </div>
-            <span className="font-semibold tracking-tight text-sm text-white">RELAY</span>
+          <Link href="/" className="flex items-center hover:opacity-90 transition-opacity">
+            <RelayLogo size={28} />
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-xs text-zinc-400">
@@ -613,7 +611,7 @@ export default function LandingPage() {
       <footer className="border-t border-zinc-800/80 py-10 bg-zinc-950/60">
         <div className="max-w-6xl mx-auto px-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-zinc-300">RELAY</span>
+            <RelayLogo size={22} />
             <span>·</span>
             <span>Disaster Intelligence & Response Coordination</span>
           </div>
