@@ -40,7 +40,7 @@ export default function LoginPage() {
       if (u.role === "admin") router.push("/admin");
       else if (u.role === "volunteer") router.push("/volunteer");
       else if (u.role === "citizen") router.push("/report");
-      else router.push("/");
+      else router.push("/console");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
@@ -52,9 +52,9 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <header className="h-12 border-b bg-card px-4 flex items-center justify-between">
         <Link href="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to RELAY
+          <ArrowLeft className="w-3.5 h-3.5" /> Home
         </Link>
-        <Badge variant="secondary">RBAC Authentication</Badge>
+        <Badge variant="secondary">Team Sign In</Badge>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4">

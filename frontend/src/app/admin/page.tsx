@@ -127,8 +127,8 @@ export default function AdminDashboardPage() {
     return (
       <div className="min-h-screen bg-background text-foreground flex flex-col">
         <header className="h-12 border-b bg-card px-4 flex items-center justify-between">
-          <Link href="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to RELAY
+          <Link href="/console" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
+            <ArrowLeft className="w-3.5 h-3.5" /> Command Center
           </Link>
         </header>
         <main className="flex-1 flex items-center justify-center p-4">
@@ -147,8 +147,8 @@ export default function AdminDashboardPage() {
               <Link href="/login" className="flex-1">
                 <Button className="w-full">Sign in as admin</Button>
               </Link>
-              <Link href="/">
-                <Button variant="outline">Coordinator view</Button>
+              <Link href="/console">
+                <Button variant="outline">Command Center</Button>
               </Link>
             </CardContent>
           </Card>
@@ -161,11 +161,11 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="h-12 border-b bg-card px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
-            <ArrowLeft className="w-3.5 h-3.5" /> Coordinator Console
+          <Link href="/console" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
+            <ArrowLeft className="w-3.5 h-3.5" /> Command Center
           </Link>
           <span className="font-semibold text-sm tracking-tight">RELAY Admin</span>
-          <Badge variant="secondary">RBAC</Badge>
+          <Badge variant="secondary">Team Access</Badge>
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline text-xs text-muted-foreground font-mono">
