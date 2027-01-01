@@ -5,7 +5,6 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
-  Check,
   CheckCircle2,
   Compass,
   Layers,
@@ -21,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import RelayGlobe3D from "@/components/RelayGlobe3D";
 
 const WALKTHROUGH_STEPS = [
   {
@@ -93,55 +93,6 @@ const WALKTHROUGH_STEPS = [
   },
 ];
 
-const PRICING_TIERS = [
-  {
-    name: "Community",
-    price: "$0",
-    period: "forever",
-    description: "For neighborhood relief groups and volunteer collectives running local readiness drills.",
-    features: [
-      "Public citizen reporting link",
-      "Shared live situation map",
-      "Up to 10 registered resources",
-      "Interactive sample flood scenario",
-    ],
-    cta: "Start free",
-    href: "/report",
-    featured: false,
-  },
-  {
-    name: "Response Team",
-    price: "$199",
-    period: "/ month",
-    description: "For NGOs, emergency operations teams, and regional disaster coordination centers.",
-    features: [
-      "Full Command Center & Advisor",
-      "Side-by-side conflict resolution",
-      "Unlimited Field Teams & resources",
-      "Team accounts & approval permissions",
-      "Permanent activity & audit history",
-    ],
-    cta: "Launch Command Center",
-    href: "/console",
-    featured: true,
-  },
-  {
-    name: "City Enterprise",
-    price: "Custom",
-    period: "",
-    description: "For municipalities and multi-agency command units needing dedicated cloud deployment.",
-    features: [
-      "Dedicated regional cloud hosting",
-      "Multi-agency role governance",
-      "Custom hazard playbooks & onboarding",
-      "Priority SLA & live drill support",
-    ],
-    cta: "Access Admin Portal",
-    href: "/admin",
-    featured: false,
-  },
-];
-
 export default function LandingPage() {
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -188,9 +139,6 @@ export default function LandingPage() {
             <a href="#solutions" className="hover:text-white transition-colors">
               Solutions
             </a>
-            <a href="#pricing" className="hover:text-white transition-colors">
-              Pricing
-            </a>
             <Link href="/report" className="hover:text-white transition-colors">
               Submit Report
             </Link>
@@ -217,48 +165,74 @@ export default function LandingPage() {
 
       <main className="relative z-10">
         {/* Hero Section */}
-        <section className="max-w-6xl mx-auto px-5 pt-20 pb-20 md:pt-28 md:pb-28 text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-3xl mx-auto space-y-6"
-          >
-            <Badge
-              variant="outline"
-              className="border-zinc-800 bg-zinc-900/70 text-zinc-300 px-3 py-1 rounded-full text-[11px] font-normal"
+        <section className="max-w-6xl mx-auto px-5 pt-14 pb-20 md:pt-20 md:pb-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-6 space-y-6 text-left"
             >
-              <Sparkles className="w-3 h-3 mr-1.5 text-zinc-300" />
-              Emergency Operations Platform · Built for Urban Resilience
-            </Badge>
+              <Badge
+                variant="outline"
+                className="border-zinc-800 bg-zinc-900/70 text-zinc-300 px-3 py-1 rounded-full text-[11px] font-normal"
+              >
+                <Sparkles className="w-3 h-3 mr-1.5 text-zinc-300" />
+                Live Disaster Intelligence · Urban Flooding MVP
+              </Badge>
 
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.08] text-white">
-              Turn scattered field reports into calm, coordinated action.
-            </h1>
+              <h1 className="text-4xl sm:text-5xl md:text-[56px] font-semibold tracking-tight leading-[1.05] text-white">
+                Understand the disaster as it unfolds.
+              </h1>
 
-            <p className="text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-              RELAY gives response leaders a live, trustworthy picture of unfolding disasters—bringing together citizen updates, conflict checks, and team readiness with humans always in command.
-            </p>
+              <p className="text-sm sm:text-base text-zinc-400 max-w-xl leading-relaxed">
+                RELAY transforms fragmented citizen reports, voice notes, and field photos into one calm, verified operational picture—so response teams act faster with humans always in command.
+              </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <Link href="/console">
-                <Button size="lg" className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 h-11 px-6">
-                  Launch Command Center
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
-              <a href="#walkthrough">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="h-11 px-6 border-zinc-800 bg-zinc-900/40 text-zinc-200 hover:bg-zinc-900"
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  Interactive walkthrough
-                </Button>
-              </a>
-            </div>
-          </motion.div>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link href="/console">
+                  <Button size="lg" className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 h-11 px-6">
+                    Launch Command Center
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <a href="#walkthrough">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="h-11 px-6 border-zinc-800 bg-zinc-900/40 text-zinc-200 hover:bg-zinc-900"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    Interactive walkthrough
+                  </Button>
+                </a>
+              </div>
+            </motion.div>
+
+            {/* Live Interactive 3D Signal Globe */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-6 relative h-[360px] sm:h-[430px] flex items-center justify-center"
+            >
+              <RelayGlobe3D />
+              <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 inline-flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-950/85 backdrop-blur px-3.5 py-1.5 text-[10px] text-zinc-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> Conflict
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Incoming
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Verified
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-200" /> Team
+                </span>
+              </div>
+            </motion.div>
+          </div>
 
           {/* 3D Floating Command Center Preview Stage */}
           <motion.div
@@ -603,67 +577,6 @@ export default function LandingPage() {
                     <ArrowRight className="w-3.5 h-3.5" />
                   </div>
                 </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* SaaS Pricing */}
-        <section id="pricing" className="border-t border-zinc-800/80 py-24">
-          <div className="max-w-6xl mx-auto px-5 space-y-12">
-            <div className="text-center max-w-2xl mx-auto space-y-3">
-              <div className="text-xs uppercase tracking-widest text-zinc-400">Pricing</div>
-              <h2 className="text-3xl font-semibold tracking-tight text-white">
-                Simple plans for teams of every size.
-              </h2>
-              <p className="text-sm text-zinc-400">
-                Start free with your local community group. Upgrade when you need multi-team governance and full operational reporting.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-              {PRICING_TIERS.map((tier) => (
-                <div
-                  key={tier.name}
-                  className={`rounded-2xl border p-7 flex flex-col justify-between gap-6 ${
-                    tier.featured
-                      ? "border-zinc-500 bg-zinc-900/70 shadow-2xl"
-                      : "border-zinc-800 bg-zinc-950"
-                  }`}
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-base font-semibold text-white">{tier.name}</h3>
-                      {tier.featured && (
-                        <Badge className="bg-zinc-100 text-zinc-950 text-[10px]">Popular</Badge>
-                      )}
-                    </div>
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl font-semibold text-white">{tier.price}</span>
-                      <span className="text-xs text-zinc-400">{tier.period}</span>
-                    </div>
-                    <p className="text-xs text-zinc-400 leading-relaxed">{tier.description}</p>
-                    <ul className="space-y-2.5 pt-2">
-                      {tier.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2 text-xs text-zinc-200">
-                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <Link href={tier.href}>
-                    <Button
-                      className={`w-full ${
-                        tier.featured ? "bg-zinc-100 text-zinc-950 hover:bg-zinc-200" : ""
-                      }`}
-                      variant={tier.featured ? "default" : "outline"}
-                    >
-                      {tier.cta}
-                    </Button>
-                  </Link>
-                </div>
               ))}
             </div>
           </div>
