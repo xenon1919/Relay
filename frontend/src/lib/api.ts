@@ -109,6 +109,27 @@ export function askCoordinatorAI(question: string): Promise<{
   });
 }
 
+export function resolveConflict(
+  conflictId: string,
+  payload: {
+    chosen_report_id?: string | null;
+    resolved_value?: string | null;
+    mark_incident_verified?: boolean;
+    note?: string;
+    coordinator_name?: string;
+  }
+) {
+  return req(`/api/conflicts/${conflictId}/resolve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mark_incident_verified: true,
+      coordinator_name: "Lead Coordinator",
+      ...payload,
+    }),
+  });
+}
+
 export function loadDemoScenario() {
   return req("/api/demo/load", { method: "POST" });
 }
