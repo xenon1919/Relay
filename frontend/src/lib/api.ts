@@ -141,6 +141,27 @@ export function loadDemoScenario() {
   return req("/api/demo/load", { method: "POST" });
 }
 
+export interface DemoStepMeta {
+  step: number;
+  label: string;
+  summary: string;
+}
+
+export function fetchDemoSteps(): Promise<DemoStepMeta[]> {
+  return req<DemoStepMeta[]>("/api/demo/steps");
+}
+
+export function runDemoStep(stepIndex: number): Promise<{
+  step: number;
+  meta: DemoStepMeta;
+  result: {
+    incident: { id: string; title: string; verification_state: string };
+    correlation: { relationship_type: string; is_conflict: boolean };
+  };
+}> {
+  return req(`/api/demo/step/${stepIndex}`, { method: "POST" });
+}
+
 export function resetDemo() {
   return req("/api/demo/reset", { method: "POST" });
 }
