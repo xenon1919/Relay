@@ -11,8 +11,16 @@ client = TestClient(app)
 
 
 def run() -> None:
+    print("0. Signing in as admin demo account for RBAC-protected endpoints...")
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "admin@relay.demo", "password": "RelayDemo2027!"},
+    )
+    assert login.status_code == 200, login.text
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
     print("1. Resetting database to clean simulated state...")
-    r = client.post("/api/demo/reset")
+    r = client.post("/api/demo/reset", headers=headers)
     assert r.status_code == 200, r.text
 
     print("2. Submitting flood PHOTO report (Oak Street)...")
@@ -80,6 +88,7 @@ def run() -> None:
     print("6. Proposing & human-approving assignment...")
     r_asg = client.post(
         "/api/assignments",
+        headers=headers,
         json={
             "incident_id": inc_id,
             "resource_id": top["resource_id"],
@@ -92,6 +101,7 @@ def run() -> None:
     asg_id = r_asg.json()["id"]
     r_dec = client.post(
         f"/api/assignments/{asg_id}/decision",
+        headers=headers,
         json={"action": "approve", "coordinator_name": "Duty Officer Rao", "note": "Verified boat access via north entry."},
     )
     assert r_dec.status_code == 200, r_dec.text
