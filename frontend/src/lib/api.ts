@@ -7,16 +7,128 @@ export const WS_URL =
   process.env.NEXT_PUBLIC_WS_URL ||
   API_BASE.replace(/^http/, "ws") + "/ws/situation";
 
+const TOKEN_KEY = "relay_auth_token";
+
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  if (token) {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    window.localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: "citizen" | "volunteer" | "coordinator" | "admin";
+  is_active: boolean;
+  is_demo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminOverview {
+  database_engine: string;
+  database_path: string;
+  table_counts: Record<string, number>;
+  user_role_counts: Record<string, number>;
+  active_ws_connections: number;
+  ai_engine: {
+    mode: string;
+    model: string;
+    auth_source?: string;
+    project?: string | null;
+    location?: string | null;
+  };
+  requested_by: string;
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(init?.headers || undefined);
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
+    headers,
     cache: "no-store",
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`API ${res.status}: ${text}`);
+    let msg = text;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.detail) msg = String(parsed.detail);
+    } catch {
+      // leave raw text
+    }
+    throw new Error(`${res.status}: ${msg}`);
   }
   return res.json();
+}
+
+export function loginUser(email: string, password: string): Promise<{
+  access_token: string;
+  token_type: string;
+  user: AuthUser;
+}> {
+  return req("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function registerUser(
+  name: string,
+  email: string,
+  password: string
+): Promise<{
+  access_token: string;
+  token_type: string;
+  user: AuthUser;
+}> {
+  return req("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, email, password }),
+  });
+}
+
+export function fetchMe(): Promise<{ user: AuthUser }> {
+  return req("/api/auth/me");
+}
+
+export function fetchAdminOverview(): Promise<AdminOverview> {
+  return req("/api/admin/overview");
+}
+
+export function fetchAdminUsers(): Promise<AuthUser[]> {
+  return req("/api/admin/users");
+}
+
+export function updateUserRole(userId: string, role: AuthUser["role"]): Promise<{ user: AuthUser }> {
+  return req(`/api/admin/users/${userId}/role`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function updateUserStatus(userId: string, is_active: boolean): Promise<{ user: AuthUser }> {
+  return req(`/api/admin/users/${userId}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ is_active }),
+  });
 }
 
 export function fetchState(): Promise<RelayState> {
