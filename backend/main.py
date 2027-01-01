@@ -9,10 +9,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from auth import create_access_token, decode_access_token, extract_bearer_token, hash_password, verify_password
 from database import RelayDatabase, new_id, utc_now
 from gemini_engine import GeminiIntelligenceEngine
 from models import (
@@ -21,7 +22,11 @@ from models import (
     ConflictResolveRequest,
     CoordinatorQueryRequest,
     IncidentStatusUpdate,
+    LoginRequest,
+    RegisterRequest,
     ResourceCreate,
+    UserRoleUpdate,
+    UserStatusUpdate,
     VerificationState,
 )
 from seed_data import DEMO_STEP_META, SIMULATED_RESOURCES, SIMULATED_SCENARIO_REPORTS
@@ -98,6 +103,54 @@ def _ensure_seed_resources() -> None:
 
 
 _ensure_seed_resources()
+
+
+def _ensure_seed_users() -> None:
+    demo_accounts = [
+        ("Admin Operator", "admin@relay.demo", "RelayDemo2027!", "admin"),
+        ("Duty Coordinator Rao", "coordinator@relay.demo", "RelayDemo2027!", "coordinator"),
+        ("Volunteer Team Lead", "volunteer@relay.demo", "RelayDemo2027!", "volunteer"),
+        ("Demo Citizen", "citizen@relay.demo", "RelayDemo2027!", "citizen"),
+    ]
+    for name, email, pw, role in demo_accounts:
+        if not db.get_user_by_email(email):
+            db.create_user(name=name, email=email, password_hash=hash_password(pw), role=role, is_demo=True)
+
+
+_ensure_seed_users()
+
+
+def get_optional_user(request: Request) -> Optional[dict[str, Any]]:
+    token = extract_bearer_token(request)
+    if not token:
+        return None
+    try:
+        payload = decode_access_token(token)
+        user = db.get_user_by_id(payload.get("sub", ""))
+        if not user or not user["is_active"]:
+            return None
+        return user
+    except Exception:
+        return None
+
+
+def get_current_user(request: Request) -> dict[str, Any]:
+    user = get_optional_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required. Please sign in.")
+    return user
+
+
+def require_roles(*allowed_roles: str):
+    def _dep(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+        if user["role"] not in allowed_roles:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Requires role: {', '.join(allowed_roles)} (current role: {user['role']}).",
+            )
+        return user
+
+    return _dep
 
 
 def _detect_media_type(mime_type: str, filename: str) -> str:
@@ -398,6 +451,108 @@ def health() -> dict[str, Any]:
     }
 
 
+# ── Authentication & Admin RBAC ────────────────────────────────────────────────
+
+@app.post("/api/auth/register")
+def register_user(body: RegisterRequest) -> dict[str, Any]:
+    existing = db.get_user_by_email(body.email)
+    if existing:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    # Self-registration always gets lowest-privilege citizen role.
+    user = db.create_user(
+        name=body.name,
+        email=body.email,
+        password_hash=hash_password(body.password),
+        role="citizen",
+        is_demo=False,
+    )
+    token = create_access_token(user["id"], user["email"], user["role"], user["name"])
+    db.log_audit(actor=user["email"], action="user_registered", entity_type="user", entity_id=user["id"])
+    return {"access_token": token, "token_type": "bearer", "user": user}
+
+
+@app.post("/api/auth/login")
+def login_user(body: LoginRequest) -> dict[str, Any]:
+    user = db.get_user_by_email(body.email, include_hash=True)
+    if not user or not verify_password(body.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    if not user["is_active"]:
+        raise HTTPException(status_code=403, detail="Account has been deactivated by an administrator.")
+    token = create_access_token(user["id"], user["email"], user["role"], user["name"])
+    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
+    db.log_audit(actor=safe_user["email"], action="user_login", entity_type="user", entity_id=safe_user["id"])
+    return {"access_token": token, "token_type": "bearer", "user": safe_user}
+
+
+@app.get("/api/auth/me")
+def get_me(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    return {"user": user}
+
+
+@app.get("/api/admin/overview")
+def admin_overview(admin: dict[str, Any] = Depends(require_roles("admin"))) -> dict[str, Any]:
+    users = db.list_users()
+    role_counts: dict[str, int] = {}
+    for u in users:
+        role_counts[u["role"]] = role_counts.get(u["role"], 0) + 1
+    return {
+        "database_engine": "SQLite (PostGIS-ready schema)",
+        "database_path": str(DB_PATH.name),
+        "table_counts": db.get_table_counts(),
+        "user_role_counts": role_counts,
+        "active_ws_connections": len(ws_manager.active),
+        "ai_engine": engine.status_info(),
+        "requested_by": admin["email"],
+    }
+
+
+@app.get("/api/admin/users")
+def admin_list_users(_: dict[str, Any] = Depends(require_roles("admin"))) -> list[dict[str, Any]]:
+    return db.list_users()
+
+
+@app.patch("/api/admin/users/{user_id}/role")
+def admin_update_role(
+    user_id: str,
+    body: UserRoleUpdate,
+    admin: dict[str, Any] = Depends(require_roles("admin")),
+) -> dict[str, Any]:
+    target = db.get_user_by_id(user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    updated = db.update_user_role(user_id, body.role.value)
+    db.log_audit(
+        actor=admin["email"],
+        action="user_role_changed",
+        entity_type="user",
+        entity_id=user_id,
+        details={"previous_role": target["role"], "new_role": body.role.value},
+    )
+    return {"user": updated}
+
+
+@app.patch("/api/admin/users/{user_id}/status")
+def admin_update_status(
+    user_id: str,
+    body: UserStatusUpdate,
+    admin: dict[str, Any] = Depends(require_roles("admin")),
+) -> dict[str, Any]:
+    target = db.get_user_by_id(user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target["id"] == admin["id"] and not body.is_active:
+        raise HTTPException(status_code=400, detail="You cannot deactivate your own admin account.")
+    updated = db.update_user_status(user_id, body.is_active)
+    db.log_audit(
+        actor=admin["email"],
+        action="user_status_changed",
+        entity_type="user",
+        entity_id=user_id,
+        details={"is_active": body.is_active},
+    )
+    return {"user": updated}
+
+
 @app.get("/api/state")
 def get_full_state() -> dict[str, Any]:
     snapshot = db.get_latest_snapshot() or _refresh_situation_snapshot()
@@ -486,7 +641,12 @@ def get_resource_matches(incident_id: str) -> dict[str, Any]:
 
 
 @app.patch("/api/incidents/{incident_id}/verify")
-async def verify_incident(incident_id: str, body: IncidentStatusUpdate) -> dict[str, Any]:
+async def verify_incident(
+    incident_id: str,
+    body: IncidentStatusUpdate,
+    user: dict[str, Any] = Depends(require_roles("coordinator", "admin")),
+) -> dict[str, Any]:
+    body.coordinator_name = user["name"]
     inc = db.get_incident(incident_id)
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found")
@@ -526,7 +686,10 @@ def list_resources() -> list[dict[str, Any]]:
 
 
 @app.post("/api/resources")
-async def create_resource(body: ResourceCreate) -> dict[str, Any]:
+async def create_resource(
+    body: ResourceCreate,
+    user: dict[str, Any] = Depends(require_roles("volunteer", "coordinator", "admin")),
+) -> dict[str, Any]:
     created = db.create_resource(body.model_dump())
     db.upsert_node(
         created["id"],
@@ -554,7 +717,11 @@ def list_assignments() -> list[dict[str, Any]]:
 
 
 @app.post("/api/assignments")
-async def create_assignment(body: AssignmentCreate) -> dict[str, Any]:
+async def create_assignment(
+    body: AssignmentCreate,
+    user: dict[str, Any] = Depends(require_roles("coordinator", "admin")),
+) -> dict[str, Any]:
+    body.coordinator_name = user["name"]
     inc = db.get_incident(body.incident_id)
     res = db.get_resource(body.resource_id)
     if not inc or not res:
@@ -587,7 +754,17 @@ async def create_assignment(body: AssignmentCreate) -> dict[str, Any]:
 
 
 @app.post("/api/assignments/{assignment_id}/decision")
-async def decide_assignment(assignment_id: str, body: AssignmentDecision) -> dict[str, Any]:
+async def decide_assignment(
+    assignment_id: str,
+    body: AssignmentDecision,
+    user: dict[str, Any] = Depends(require_roles("volunteer", "coordinator", "admin")),
+) -> dict[str, Any]:
+    if body.action in ("approve", "reject") and user["role"] not in ("coordinator", "admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Only coordinators or admins can approve or reject resource dispatch.",
+        )
+    body.coordinator_name = user["name"]
     asg = db.get_assignment(assignment_id)
     if not asg:
         raise HTTPException(status_code=404, detail="Assignment not found")
@@ -631,7 +808,12 @@ def list_conflicts(include_resolved: bool = True) -> list[dict[str, Any]]:
 
 
 @app.post("/api/conflicts/{conflict_id}/resolve")
-async def resolve_conflict_endpoint(conflict_id: str, body: ConflictResolveRequest) -> dict[str, Any]:
+async def resolve_conflict_endpoint(
+    conflict_id: str,
+    body: ConflictResolveRequest,
+    user: dict[str, Any] = Depends(require_roles("coordinator", "admin")),
+) -> dict[str, Any]:
+    body.coordinator_name = user["name"]
     conflict = db.get_conflict(conflict_id)
     if not conflict:
         raise HTTPException(status_code=404, detail="Conflict not found")
@@ -786,10 +968,11 @@ async def load_simulated_scenario() -> dict[str, Any]:
 
 
 @app.post("/api/demo/reset")
-async def reset_demo() -> dict[str, Any]:
+async def reset_demo(user: dict[str, Any] = Depends(require_roles("admin"))) -> dict[str, Any]:
     db.reset_all()
     _ensure_seed_resources()
     _refresh_situation_snapshot()
+    db.log_audit(actor=user["email"], action="database_reset", entity_type="system", entity_id="relay.db")
     await ws_manager.broadcast("scenario_reset", {})
     return {"status": "reset", "state": get_full_state()}
 

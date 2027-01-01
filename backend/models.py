@@ -203,6 +203,32 @@ class CoordinatorQueryRequest(BaseModel):
     question: str
 
 
+class UserRole(str, Enum):
+    CITIZEN = "citizen"
+    VOLUNTEER = "volunteer"
+    COORDINATOR = "coordinator"
+    ADMIN = "admin"
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=6, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class UserRoleUpdate(BaseModel):
+    role: UserRole
+
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool
+
+
 class ConflictResolveRequest(BaseModel):
     chosen_report_id: Optional[str] = None
     resolved_value: Optional[str] = None

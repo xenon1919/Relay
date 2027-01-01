@@ -173,6 +173,18 @@ class RelayDatabase:
                     analysis_mode TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    email TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'citizen',
+                    is_active INTEGER NOT NULL DEFAULT 1,
+                    is_demo INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -746,3 +758,91 @@ class RelayDatabase:
             "analysis_mode": r["analysis_mode"],
             "created_at": r["created_at"],
         }
+
+    # ── Users & Admin Metrics ──────────────────────────────────────────────────
+
+    def _row_to_user(self, r: sqlite3.Row, include_hash: bool = False) -> dict[str, Any]:
+        data = {
+            "id": r["id"],
+            "name": r["name"],
+            "email": r["email"],
+            "role": r["role"],
+            "is_active": bool(r["is_active"]),
+            "is_demo": bool(r["is_demo"]),
+            "created_at": r["created_at"],
+            "updated_at": r["updated_at"],
+        }
+        if include_hash:
+            data["password_hash"] = r["password_hash"]
+        return data
+
+    def create_user(
+        self,
+        name: str,
+        email: str,
+        password_hash: str,
+        role: str = "citizen",
+        is_demo: bool = False,
+    ) -> dict[str, Any]:
+        uid = new_id("usr")
+        now = utc_now()
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (id, name, email, password_hash, role, is_active, is_demo, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+                """,
+                (uid, name.strip(), email.strip().lower(), password_hash, role, 1 if is_demo else 0, now, now),
+            )
+        return self.get_user_by_id(uid)  # type: ignore
+
+    def get_user_by_email(self, email: str, include_hash: bool = False) -> Optional[dict[str, Any]]:
+        with self.connect() as conn:
+            r = conn.execute(
+                "SELECT * FROM users WHERE email = ?", (email.strip().lower(),)
+            ).fetchone()
+        return self._row_to_user(r, include_hash=include_hash) if r else None
+
+    def get_user_by_id(self, user_id: str) -> Optional[dict[str, Any]]:
+        with self.connect() as conn:
+            r = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return self._row_to_user(r) if r else None
+
+    def list_users(self) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute("SELECT * FROM users ORDER BY created_at ASC").fetchall()
+        return [self._row_to_user(r) for r in rows]
+
+    def update_user_role(self, user_id: str, role: str) -> Optional[dict[str, Any]]:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE users SET role = ?, updated_at = ? WHERE id = ?",
+                (role, utc_now(), user_id),
+            )
+        return self.get_user_by_id(user_id)
+
+    def update_user_status(self, user_id: str, is_active: bool) -> Optional[dict[str, Any]]:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?",
+                (1 if is_active else 0, utc_now(), user_id),
+            )
+        return self.get_user_by_id(user_id)
+
+    def get_table_counts(self) -> dict[str, int]:
+        tables = [
+            "users",
+            "reports",
+            "incidents",
+            "conflicts",
+            "resources",
+            "assignments",
+            "graph_nodes",
+            "graph_edges",
+            "audit_log",
+        ]
+        counts: dict[str, int] = {}
+        with self.connect() as conn:
+            for t in tables:
+                counts[t] = conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+        return counts
