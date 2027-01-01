@@ -705,7 +705,7 @@ class GeminiIntelligenceEngine:
             "recommended_actions": actions,
         }
 
-    # ── 5. Natural-Language Coordinator Query ──────────────────────────────────
+    # ── 5. Natural-Language Coordinator Query (Function Calling) ──────────────
 
     def answer_coordinator_query(
         self,
@@ -715,38 +715,177 @@ class GeminiIntelligenceEngine:
         resources: list[dict[str, Any]],
         assignments: list[dict[str, Any]],
     ) -> dict[str, Any]:
+        tool_trace: list[dict[str, Any]] = []
+
+        # Local read-only Situation Graph tools exposed to Gemini
+        def list_active_incidents(
+            urgency: Optional[str] = None,
+            verification_state: Optional[str] = None,
+        ) -> list[dict[str, Any]]:
+            """List active (non-resolved) incidents, optionally filtered by urgency or verification state."""
+            out = [i for i in incidents if i["verification_state"] != "resolved"]
+            if urgency:
+                out = [i for i in out if i["urgency_estimate"] == urgency.lower()]
+            if verification_state:
+                out = [i for i in out if i["verification_state"] == verification_state.lower()]
+            result = [
+                {
+                    "id": i["id"],
+                    "title": i["title"],
+                    "location": i["location_name"],
+                    "category": i["category"],
+                    "urgency": i["urgency_estimate"],
+                    "verification_state": i["verification_state"],
+                    "report_count": i["report_count"],
+                    "road_condition": i["road_condition"],
+                    "people_affected": i["people_affected"],
+                    "has_conflict": i["has_conflict"],
+                }
+                for i in out
+            ]
+            tool_trace.append(
+                {
+                    "tool": "list_active_incidents",
+                    "args": {"urgency": urgency, "verification_state": verification_state},
+                    "result_summary": f"Returned {len(result)} incident(s)",
+                }
+            )
+            return result
+
+        def get_open_conflicts() -> list[dict[str, Any]]:
+            """Return all unresolved contradictory observations flagged in the Situation Graph."""
+            open_c = [c for c in conflicts if not c["resolved"]]
+            tool_trace.append(
+                {
+                    "tool": "get_open_conflicts",
+                    "args": {},
+                    "result_summary": f"Returned {len(open_c)} open conflict(s)",
+                }
+            )
+            return [
+                {
+                    "id": c["id"],
+                    "incident_id": c["incident_id"],
+                    "field": c["conflict_field"],
+                    "summary": c["summary"],
+                    "reasoning": c["reasoning"],
+                }
+                for c in open_c
+            ]
+
+        def get_available_resources(resource_type: Optional[str] = None) -> list[dict[str, Any]]:
+            """List available response resources, optionally filtered by type (boat, vehicle, medical_supplies, food_supplies, shelter, volunteers)."""
+            avail = [r for r in resources if r["status"] == "available"]
+            if resource_type:
+                avail = [r for r in avail if r["type"] == resource_type.lower()]
+            tool_trace.append(
+                {
+                    "tool": "get_available_resources",
+                    "args": {"resource_type": resource_type},
+                    "result_summary": f"Returned {len(avail)} available resource(s)",
+                }
+            )
+            return [
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "type": r["type"],
+                    "organization": r["organization"],
+                    "location": r["location_name"],
+                    "capacity": r["capacity"],
+                    "unit": r["unit"],
+                }
+                for r in avail
+            ]
+
+        def find_matching_resources(incident_id: str) -> list[dict[str, Any]]:
+            """Rank the best available resources for a specific incident ID based on suitability, proximity, and capacity."""
+            inc = next((i for i in incidents if i["id"] == incident_id), None)
+            if not inc:
+                tool_trace.append(
+                    {
+                        "tool": "find_matching_resources",
+                        "args": {"incident_id": incident_id},
+                        "result_summary": f"Incident {incident_id} not found",
+                    }
+                )
+                return []
+            matches = self.rank_resource_matches(inc, resources)[:3]
+            tool_trace.append(
+                {
+                    "tool": "find_matching_resources",
+                    "args": {"incident_id": incident_id},
+                    "result_summary": f"Ranked {len(matches)} match(es) for {inc['title']}",
+                }
+            )
+            return matches
+
+        def get_operations_summary() -> dict[str, Any]:
+            """Return high-level counts of incidents, conflicts, resources, and assignments."""
+            summary = {
+                "total_incidents": len(incidents),
+                "active_incidents": len([i for i in incidents if i["verification_state"] != "resolved"]),
+                "open_conflicts": len([c for c in conflicts if not c["resolved"]]),
+                "available_resources": len([r for r in resources if r["status"] == "available"]),
+                "pending_assignments": len([a for a in assignments if a["status"] == "pending_approval"]),
+                "approved_or_active_assignments": len(
+                    [a for a in assignments if a["status"] in ("approved", "en_route", "on_scene")]
+                ),
+            }
+            tool_trace.append(
+                {
+                    "tool": "get_operations_summary",
+                    "args": {},
+                    "result_summary": f"{summary['active_incidents']} active, {summary['open_conflicts']} conflict(s), {summary['available_resources']} avail resources",
+                }
+            )
+            return summary
+
         if self.client is not None:
             try:
-                context = {
-                    "incidents": incidents,
-                    "conflicts": conflicts,
-                    "resources": resources,
-                    "assignments": assignments,
-                }
-                prompt = (
-                    "You are RELAY, assisting a human emergency coordinator. Answer the question concisely "
-                    "using ONLY the provided Situation Graph records. Cite specific incident IDs, report counts, "
-                    "and clearly distinguish verified vs unverified/conflicting facts.\n\n"
-                    f"QUESTION: {question}\n\n"
-                    f"SITUATION GRAPH RECORDS:\n{json.dumps(context, default=str)[:18000]}"
+                system_prompt = (
+                    "You are RELAY, an emergency operations assistant supporting human coordinators "
+                    "during an urban flood. Always use the provided tools to inspect live Situation Graph "
+                    "records before answering. Cite exact incident IDs, verification states, and report counts. "
+                    "Be concise, factual, and never fabricate details or claim an unverified incident is confirmed. "
+                    "Always remind coordinators that resource allocation requires human approval."
                 )
                 response = self.client.models.generate_content(
                     model=self.model,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(temperature=0.2),
+                    contents=question,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        tools=[
+                            list_active_incidents,
+                            get_open_conflicts,
+                            get_available_resources,
+                            find_matching_resources,
+                            get_operations_summary,
+                        ],
+                        temperature=0.2,
+                    ),
                 )
+                answer_text = response.text or "No response generated."
                 return {
-                    "answer": response.text,
+                    "answer": answer_text,
                     "analysis_mode": "gemini_live",
-                    "cited_incidents": [i["id"] for i in incidents if i["id"] in response.text],
+                    "tool_trace": tool_trace,
+                    "cited_incidents": [i["id"] for i in incidents if i["id"] in answer_text],
                 }
-            except Exception:
-                pass
+            except Exception as exc:
+                tool_trace.append(
+                    {
+                        "tool": "gemini_function_calling",
+                        "args": {},
+                        "result_summary": f"Fell back due to {exc.__class__.__name__}",
+                    }
+                )
 
         # Fallback grounded response
         q = question.lower()
         open_c = [c for c in conflicts if not c["resolved"]]
         if "conflict" in q or "contradict" in q:
+            get_open_conflicts()
             if not open_c:
                 ans = "There are currently no unresolved conflicting reports in the Situation Graph."
             else:
@@ -754,33 +893,35 @@ class GeminiIntelligenceEngine:
                     f"- [{c['incident_id']}] ({c['conflict_field']}): {c['summary']}" for c in open_c
                 )
         elif "resource" in q or "boat" in q or "available" in q:
-            avail = [r for r in resources if r["status"] == "available"]
+            avail = get_available_resources("boat" if "boat" in q else None)
             ans = (
                 f"{len(avail)} resource(s) currently available:\n"
-                + "\n".join(f"- {r['name']} ({r['type']}) at {r['location_name']} — capacity {r['capacity']} {r['unit']}" for r in avail)
+                + "\n".join(f"- {r['name']} ({r['type']}) at {r['location']} — capacity {r['capacity']} {r['unit']}" for r in avail)
                 if avail
-                else "No resources are currently marked available."
+                else "No matching resources are currently marked available."
             )
         elif "urgent" in q or "critical" in q or "priorit" in q:
-            urgent = [i for i in incidents if i["urgency_estimate"] in ("critical", "high") and i["verification_state"] != "resolved"]
+            urgent = list_active_incidents()
+            urgent = [i for i in urgent if i["urgency"] in ("critical", "high")]
             ans = (
                 f"{len(urgent)} high/critical incident(s):\n"
                 + "\n".join(
-                    f"- [{i['id']}] {i['title']} ({i['urgency_estimate']}, {i['verification_state']}, {i['report_count']} reports)"
+                    f"- [{i['id']}] {i['title']} ({i['urgency']}, {i['verification_state']}, {i['report_count']} reports)"
                     for i in urgent
                 )
                 if urgent
                 else "No high or critical active incidents right now."
             )
         else:
+            s = get_operations_summary()
             ans = (
-                f"Situation summary (simulated fallback — add GEMINI_API_KEY for full natural-language reasoning): "
-                f"{len(incidents)} total incident(s), {len(open_c)} open conflict(s), "
-                f"{len([r for r in resources if r['status'] == 'available'])} available resource(s), "
-                f"{len(assignments)} assignment(s)."
+                f"Situation summary (simulated fallback): "
+                f"{s['active_incidents']} active incident(s), {s['open_conflicts']} open conflict(s), "
+                f"{s['available_resources']} available resource(s), {s['pending_assignments']} pending approval(s)."
             )
         return {
             "answer": ans,
             "analysis_mode": "simulated_fallback",
+            "tool_trace": tool_trace,
             "cited_incidents": [i["id"] for i in incidents if i["id"] in ans],
         }
