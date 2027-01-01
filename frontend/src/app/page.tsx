@@ -29,6 +29,7 @@ import {
   fetchState,
   loadDemoScenario,
   resetDemo,
+  type ToolTraceEntry,
   WS_URL,
 } from "@/lib/api";
 import type { RelayState } from "@/lib/types";
@@ -81,7 +82,9 @@ export default function RelayDashboard() {
   const [wsLive, setWsLive] = useState(false);
 
   const [question, setQuestion] = useState("");
-  const [qaHistory, setQaHistory] = useState<{ q: string; a: string; mode: string }[]>([]);
+  const [qaHistory, setQaHistory] = useState<
+    { q: string; a: string; mode: string; tool_trace: ToolTraceEntry[]; cited_incidents: string[] }[]
+  >([]);
 
   const [newResName, setNewResName] = useState("");
   const [newResType, setNewResType] = useState("boat");
@@ -142,17 +145,30 @@ export default function RelayDashboard() {
     }
   };
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!question.trim()) return;
+  const runAsk = async (promptText: string) => {
+    if (!promptText.trim()) return;
     setBusy(true);
     try {
-      const res = await askCoordinatorAI(question);
-      setQaHistory((prev) => [{ q: question, a: res.answer, mode: res.analysis_mode }, ...prev]);
+      const res = await askCoordinatorAI(promptText);
+      setQaHistory((prev) => [
+        {
+          q: promptText,
+          a: res.answer,
+          mode: res.analysis_mode,
+          tool_trace: res.tool_trace || [],
+          cited_incidents: res.cited_incidents || [],
+        },
+        ...prev,
+      ]);
       setQuestion("");
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runAsk(question);
   };
 
   const handleAddResource = async (e: React.FormEvent) => {
@@ -669,28 +685,93 @@ export default function RelayDashboard() {
               <CardHeader>
                 <CardTitle>Ask Situation Intelligence</CardTitle>
                 <CardDescription>
-                  Ask questions grounded in active incidents, conflicts, and registered resources.
+                  Gemini dynamically calls Situation Graph tools and shows the live evidence trace behind every answer.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Which reports are conflicting?",
+                    "What high-priority incidents need attention?",
+                    "Which boats are currently available?",
+                    "Give me an operations summary.",
+                  ].map((prompt) => (
+                    <Button
+                      key={prompt}
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => runAsk(prompt)}
+                    >
+                      {prompt}
+                    </Button>
+                  ))}
+                </div>
                 <form onSubmit={handleAsk} className="flex gap-2">
                   <Input
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="e.g. Which reports are conflicting? What boats are available?"
+                    placeholder="Ask anything about active incidents, conflicts, or resources..."
                   />
                   <Button disabled={busy} type="submit">
-                    <Send className="w-3.5 h-3.5" /> Ask
+                    <Send className="w-3.5 h-3.5" /> {busy ? "Thinking..." : "Ask"}
                   </Button>
                 </form>
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {qaHistory.map((item, i) => (
-                    <div key={i} className="rounded-md border bg-background p-3 space-y-1.5">
-                      <div className="text-xs font-medium">{item.q}</div>
+                    <div key={i} className="rounded-md border bg-background p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-medium">{item.q}</div>
+                        <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+                          {item.mode}
+                        </Badge>
+                      </div>
                       <pre className="text-xs text-muted-foreground whitespace-pre-wrap font-sans leading-relaxed">
                         {item.a}
                       </pre>
-                      <div className="font-mono text-[10px] text-muted-foreground">{item.mode}</div>
+                      {item.tool_trace.length > 0 && (
+                        <div className="border-t pt-2 space-y-1.5">
+                          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+                            Tool trace ({item.tool_trace.length})
+                          </div>
+                          <div className="space-y-1">
+                            {item.tool_trace.map((t, idx) => (
+                              <div
+                                key={idx}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted/40 px-2.5 py-1 text-[11px]"
+                              >
+                                <span className="font-mono text-foreground">
+                                  {t.tool}({Object.entries(t.args || {})
+                                    .filter(([, v]) => v !== null && v !== undefined && v !== "")
+                                    .map(([k, v]) => `${k}="${String(v)}"`)
+                                    .join(", ")})
+                                </span>
+                                <span className="text-muted-foreground">{t.result_summary}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {item.cited_incidents.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <span className="text-[10px] text-muted-foreground">Cited:</span>
+                          {item.cited_incidents.map((id) => (
+                            <Button
+                              key={id}
+                              variant="secondary"
+                              size="sm"
+                              className="h-6 px-2 font-mono text-[10px]"
+                              onClick={() => {
+                                setSelectedIncidentId(id);
+                                setTab("incidents");
+                              }}
+                            >
+                              {id}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

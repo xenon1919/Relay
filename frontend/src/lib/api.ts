@@ -97,9 +97,16 @@ export function createResource(payload: {
   });
 }
 
+export interface ToolTraceEntry {
+  tool: string;
+  args: Record<string, unknown>;
+  result_summary: string;
+}
+
 export function askCoordinatorAI(question: string): Promise<{
   answer: string;
   analysis_mode: string;
+  tool_trace: ToolTraceEntry[];
   cited_incidents: string[];
 }> {
   return req("/api/query", {
