@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 240 10% 5.5%;
+    --card-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 5.9% 10%;
+    --secondary: 240 3.7% 13.5%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 3.7% 12.5%;
+    --muted-foreground: 240 5% 60%;
+    --accent: 240 3.7% 14.5%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 36%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --ring: 240 4.9% 83.9%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+.leaflet-container {
+  background: #09090b !important;
+  font-family: var(--font-inter), system-ui, sans-serif !important;
+}
+
+.relay-dark-tiles {
+  filter: invert(96%) hue-rotate(180deg) brightness(0.86) contrast(0.92) saturate(0.35);
+}
+
+.leaflet-popup-content-wrapper {
+  background: hsl(240 10% 6%) !important;
+  color: hsl(0 0% 98%) !important;
+  border: 1px solid hsl(240 3.7% 18%) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+.leaflet-popup-tip {
+  background: hsl(240 10% 6%) !important;
+}
+
+.leaflet-control-zoom a {
+  background: hsl(240 10% 6%) !important;
+  color: hsl(0 0% 90%) !important;
+  border-color: hsl(240 3.7% 18%) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: hsl(240 3.7% 14%) !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(9, 9, 11, 0.75) !important;
+  color: #71717a !important;
+  font-size: 9px !important;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(240 3.7% 20%);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(240 3.7% 30%);
+}

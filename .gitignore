@@ -1,0 +1,28 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env.local
+
+# Python / backend
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.py[cod]
+backend/relay.db
+backend/relay.db-journal
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Node / Next.js frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/*.tsbuildinfo
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
