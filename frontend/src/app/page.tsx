@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -273,6 +274,23 @@ export default function RelayDashboard() {
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="hidden md:flex items-center rounded-md border bg-background p-0.5 mr-1">
+            <span className="px-2 py-1 text-[11px] font-medium rounded bg-secondary text-foreground">
+              Coordinator
+            </span>
+            <Link
+              href="/report"
+              className="px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground rounded transition-colors"
+            >
+              Citizen
+            </Link>
+            <Link
+              href="/volunteer"
+              className="px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground rounded transition-colors"
+            >
+              Volunteer
+            </Link>
+          </div>
           <Button
             size="sm"
             onClick={() => {
