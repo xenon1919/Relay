@@ -50,6 +50,7 @@ import {
 import ConflictResolutionView from "@/components/ConflictResolutionView";
 import DemoPlayer from "@/components/DemoPlayer";
 import IncidentInspector from "@/components/IncidentInspector";
+import RelayLogo from "@/components/RelayLogo";
 import ReportModal from "@/components/ReportModal";
 import SituationGraphView from "@/components/SituationGraphView";
 import { useAuth } from "@/components/AuthProvider";
@@ -260,8 +261,8 @@ export default function RelayDashboard() {
       {/* Top Bar */}
       <header className="h-12 border-b bg-card px-4 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <Link href="/" className="font-semibold tracking-tight text-sm hover:opacity-80 transition-opacity">
-            RELAY
+          <Link href="/" className="hover:opacity-85 transition-opacity">
+            <RelayLogo size={24} />
           </Link>
           <Separator orientation="vertical" className="h-4" />
           <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import RelayGlobe3D from "@/components/RelayGlobe3D";
+import RelayLogo from "@/components/RelayLogo";
 
 const WALKTHROUGH_STEPS = [
   {
@@ -97,6 +98,8 @@ export default function LandingPage() {
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const activeStep = WALKTHROUGH_STEPS[activeStepIdx];
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 });
 
   const handleStageMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -122,14 +125,17 @@ export default function LandingPage() {
         <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[460px] rounded-full bg-zinc-200/[0.06] blur-[120px]" />
       </div>
 
+      {/* Subtle top scroll progress bar */}
+      <motion.div
+        style={{ scaleX: smoothProgress, transformOrigin: "0%" }}
+        className="fixed top-0 left-0 right-0 h-[2px] bg-zinc-200 z-[60] pointer-events-none"
+      />
+
       {/* Top Navigation */}
       <header className="sticky top-0 z-50 border-b border-zinc-800/80 bg-[#09090b]/80 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center font-bold text-xs tracking-tighter">
-              R
-            </div>
-            <span className="font-semibold tracking-tight text-sm text-white">RELAY</span>
+          <Link href="/" className="flex items-center hover:opacity-90 transition-opacity">
+            <RelayLogo size={28} />
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-xs text-zinc-400">
@@ -209,7 +215,7 @@ export default function LandingPage() {
               </div>
             </motion.div>
 
-            {/* Live Interactive 3D Signal Globe */}
+            {/* Live Interactive 3D Signal Globe + Floating Stickers */}
             <motion.div
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -217,6 +223,37 @@ export default function LandingPage() {
               className="lg:col-span-6 relative h-[360px] sm:h-[430px] flex items-center justify-center"
             >
               <RelayGlobe3D />
+
+              {/* Floating minimalist sticker: Live Signal */}
+              <motion.div
+                animate={{ y: [0, -7, 0], rotate: [-4, -2, -4] }}
+                transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-zinc-950/90 backdrop-blur px-3 py-1 text-[10px] font-medium tracking-wide text-emerald-300 shadow-xl absolute top-8 left-2"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                LIVE SIGNAL
+              </motion.div>
+
+              {/* Floating minimalist sticker: Conflict Guard */}
+              <motion.div
+                animate={{ y: [0, 8, 0], rotate: [3, 5, 3] }}
+                transition={{ duration: 5.4, repeat: Infinity, ease: "easeInOut" }}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-zinc-950/90 backdrop-blur px-3 py-1 text-[10px] font-medium tracking-wide text-amber-200 shadow-xl absolute top-20 right-0"
+              >
+                <AlertTriangle className="w-3 h-3" />
+                CONFLICT GUARD
+              </motion.div>
+
+              {/* Floating minimalist sticker: Human Verified */}
+              <motion.div
+                animate={{ y: [0, -6, 0], rotate: [-2, 0, -2] }}
+                transition={{ duration: 5.0, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950/90 backdrop-blur px-3 py-1 text-[10px] font-medium tracking-wide text-zinc-100 shadow-xl absolute bottom-16 left-4"
+              >
+                <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                HUMAN-APPROVED
+              </motion.div>
+
               <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 inline-flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-950/85 backdrop-blur px-3.5 py-1.5 text-[10px] text-zinc-400">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> Conflict
@@ -363,6 +400,37 @@ export default function LandingPage() {
             ))}
           </div>
         </section>
+
+        {/* Seamless Marquee Capabilities Ticker */}
+        <div className="border-y border-zinc-800/80 bg-zinc-950/70 py-3.5 overflow-hidden">
+          <motion.div
+            animate={{ x: ["0%", "-50%"] }}
+            transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
+            className="flex items-center gap-10 whitespace-nowrap w-max text-xs tracking-wide uppercase text-zinc-400"
+          >
+            {[
+              "Multimodal Field Intake",
+              "Side-by-Side Conflict Checks",
+              "Human-Approved Dispatch",
+              "Live District Map",
+              "Accountability Log",
+              "Public & Field Workspaces",
+              "Resource Matching",
+              "Multimodal Field Intake",
+              "Side-by-Side Conflict Checks",
+              "Human-Approved Dispatch",
+              "Live District Map",
+              "Accountability Log",
+              "Public & Field Workspaces",
+              "Resource Matching",
+            ].map((item, idx) => (
+              <span key={idx} className="inline-flex items-center gap-3">
+                <span className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
+                <span>{item}</span>
+              </span>
+            ))}
+          </motion.div>
+        </div>
 
         {/* Interactive Walkthrough Tutorial */}
         <section id="walkthrough" className="border-t border-zinc-800/80 py-24">
@@ -613,7 +681,7 @@ export default function LandingPage() {
       <footer className="border-t border-zinc-800/80 py-10 bg-zinc-950/60">
         <div className="max-w-6xl mx-auto px-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-zinc-300">RELAY</span>
+            <RelayLogo size={22} />
             <span>·</span>
             <span>Disaster Intelligence & Response Coordination</span>
           </div>
