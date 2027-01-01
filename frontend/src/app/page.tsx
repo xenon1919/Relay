@@ -52,6 +52,7 @@ import DemoPlayer from "@/components/DemoPlayer";
 import IncidentInspector from "@/components/IncidentInspector";
 import ReportModal from "@/components/ReportModal";
 import SituationGraphView from "@/components/SituationGraphView";
+import { useAuth } from "@/components/AuthProvider";
 
 const SituationMap = dynamic(() => import("@/components/SituationMap"), {
   ssr: false,
@@ -74,6 +75,7 @@ type TabId =
   | "audit";
 
 export default function RelayDashboard() {
+  const { user, logout } = useAuth();
   const [state, setState] = useState<RelayState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("overview");
@@ -291,7 +293,29 @@ export default function RelayDashboard() {
             >
               Volunteer
             </Link>
+            <Link
+              href="/admin"
+              className="px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground rounded transition-colors"
+            >
+              Admin
+            </Link>
           </div>
+          {user ? (
+            <div className="hidden lg:flex items-center gap-1.5 mr-1">
+              <Badge variant="outline" className="text-[10px] font-mono">
+                {user.role}
+              </Badge>
+              <Button variant="ghost" size="sm" onClick={logout}>
+                Sign out
+              </Button>
+            </div>
+          ) : (
+            <Link href="/login">
+              <Button variant="outline" size="sm">
+                Sign in
+              </Button>
+            </Link>
+          )}
           <Button
             size="sm"
             onClick={() => {
