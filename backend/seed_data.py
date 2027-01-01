@@ -128,4 +128,21 @@ SIMULATED_SCENARIO_REPORTS = [
         "longitude": 77.6008,
         "category_hint": "shelter_need",
     },
+    {
+        "text_content": "URGENT UPDATE from Oak Street: water has surged past waist level after a nearby drain backed up. Six people now waiting on a porch roof needing boat evacuation immediately.",
+        "reporter_label": "Neighborhood Warden (SIMULATED)",
+        "location_name": "Oak Street",
+        "latitude": 12.9722,
+        "longitude": 77.5939,
+        "category_hint": "stranded_people",
+    },
+]
+
+DEMO_STEP_META = [
+    {"step": 0, "label": "Initial flood report", "summary": "Citizen reports waist-deep flooding and 3 families unable to leave Oak Street."},
+    {"step": 1, "label": "Corroborating scout", "summary": "Volunteer scout confirms Oak Street is impassable for regular vehicles."},
+    {"step": 2, "label": "Conflicting report arrives", "summary": "Anonymous report claims Oak Street is passable — triggers conflict detection."},
+    {"step": 3, "label": "Medical urgency", "summary": "Caregiver at Riverbend Apartments reports an elderly resident needs insulin."},
+    {"step": 4, "label": "Shelter cluster emerges", "summary": "Transit driver reports 15 people stranded near closed Harbor Bridge underpass."},
+    {"step": 5, "label": "Situation escalates", "summary": "Surge update on Oak Street increases affected count and escalates urgency."},
 ]

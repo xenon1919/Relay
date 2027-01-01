@@ -48,6 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import ConflictResolutionView from "@/components/ConflictResolutionView";
+import DemoPlayer from "@/components/DemoPlayer";
 import IncidentInspector from "@/components/IncidentInspector";
 import ReportModal from "@/components/ReportModal";
 import SituationGraphView from "@/components/SituationGraphView";
@@ -365,6 +366,16 @@ export default function RelayDashboard() {
         <main className="flex-1 p-4 overflow-y-auto space-y-4 min-w-0">
           {tab === "overview" && (
             <>
+              <DemoPlayer
+                onStepComplete={(incidentId) => {
+                  setSelectedIncidentId(incidentId);
+                  refresh();
+                }}
+                onResetComplete={() => {
+                  setSelectedIncidentId(null);
+                  refresh();
+                }}
+              />
               <div className="h-[420px]">
                 <SituationMap
                   incidents={state?.incidents ?? []}
